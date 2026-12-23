@@ -1,6 +1,7 @@
 """Narração (vozes por frase), trilha de piano/cordas e mixagem do reel de Natal.
 
-Uso: python editor/natal/audio.py PASTA   (PASTA/tts/pm_alex_N.wav -> PASTA/{tempos.json,com_voz.wav,sem_voz.wav})
+Uso: python editor/natal/audio.py PASTA
+Lê de PASTA as gravações citadas em linhas.json (wav mono 48 kHz) e gera tempos.json e com_voz.wav.
 """
 import json
 import sys
@@ -12,9 +13,8 @@ from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
 
 SR = 48000
 P = Path(sys.argv[1])
-VOZ = "pm_alex"
 LINHAS = json.loads((Path(__file__).parent / "linhas.json").read_text())
-FINAL = 3.6  # cartela "Feliz Natal"
+FINAL = 2.4  # respiro depois da última frase
 
 
 def filtro(x, tipo, corte, ordem=2):
@@ -37,9 +37,18 @@ def narracao():
     m = WhisperModel("small", device="cpu", compute_type="int8")
     t, partes, linhas = 0.35, [], []
     for i, l in enumerate(LINHAS):
-        a, sr = sf.read(P / "tts" / f"{VOZ}_{i}.wav", dtype="float32")
-        ativo = np.where(np.abs(a) > 0.012)[0]
-        a = a[max(0, ativo[0] - int(.03 * sr)): ativo[-1] + int(.12 * sr)]
+        a, sr = sf.read(P / l["arquivo"], dtype="float32")
+        a = a[int(l["de"] * sr):int(l["ate"] * sr)]
+        bl = sr // 100
+        n = len(a) // bl
+        rms = np.sqrt((a[:n * bl].reshape(n, bl) ** 2).mean(1))
+        ativo = np.where(np.convolve(rms > .008, np.ones(4), "same") >= 4)[0]
+        i0, i1 = max(0, ativo[0] * bl - int(.10 * sr)), min(len(a), (ativo[-1] + 1) * bl + int(.16 * sr))
+        print(f"   fala {l['de'] + i0 / sr:.2f}-{l['de'] + i1 / sr:.2f}")
+        a = a[i0:i1]
+        r = int(.03 * sr)  # emendas suaves entre os cortes
+        a[:r] *= np.linspace(0, 1, r)
+        a[-r:] *= np.linspace(1, 0, r)
         d = len(a) / sr
         w, ok = palavras(m, resample_poly(a, 16000, sr).astype("float32"), l["texto"], d)
         print(f"{i} {t:5.2f} {d:4.2f}s {'whisper' if ok else 'proporcional'}")
@@ -52,7 +61,7 @@ def narracao():
         voz[int(t0 * SR):int(t0 * SR) + len(a)] += a
     # voz mais encorpada: corta sub-graves, leve calor e presença, compressão suave
     voz = filtro(voz, "highpass", 75)
-    voz = voz + .25 * filtro(voz, "bandpass", [110, 260]) + .22 * filtro(voz, "bandpass", [2500, 5000])
+    voz = voz + .10 * filtro(voz, "bandpass", [110, 260]) + .15 * filtro(voz, "bandpass", [2500, 5000])
     env = np.sqrt(np.maximum(filtro(voz ** 2, "lowpass", 12, 1), 1e-9))
     voz *= np.minimum(1, (0.12 / np.maximum(env, 0.12))) ** .4
     return voz / np.abs(voz).max(), linhas, total
@@ -74,7 +83,7 @@ def hz(m):
     return 440 * 2 ** ((m - 69) / 12)
 
 
-def trilha(total, escuro, luz, fim):
+def trilha(total, luz, fim):
     n = int(total * SR) + SR
     piano, cordas, sinos = (np.zeros((n, 2)) for _ in range(3))
     rng = np.random.default_rng(12)
@@ -87,9 +96,7 @@ def trilha(total, escuro, luz, fim):
             alvo[i:i + len(s), 1] += s * np.sin(pan * np.pi / 2)
 
     claro = [[48, 60, 64, 67, 71], [43, 59, 62, 67, 71], [45, 60, 64, 69, 72], [41, 60, 65, 69, 72]]
-    sombrio = [[45, 57, 60, 64, 69], [41, 57, 60, 65, 69], [38, 57, 62, 65, 69], [40, 56, 59, 64, 68]]
-    secoes = [(0, escuro, claro, .55, False), (escuro, luz, sombrio, .42, False),
-              (luz, fim, claro, .72, True), (fim, total, [[41, 60, 65, 69, 72], [48, 60, 64, 67, 72]], .6, True)]
+    secoes = [(0, luz, claro, .55, False), (luz, fim, claro, .72, True), (fim, total, [[41, 60, 65, 69, 72], [48, 60, 64, 67, 72]], .6, True)]
     for a, b, prog, vel, cheio in secoes:
         nc = max(1, round((b - a) / 3.0))
         c = (b - a) / nc
@@ -98,8 +105,8 @@ def trilha(total, escuro, luz, fim):
             por(piano, t0, nota(hz(ac[0]), c * 1.5, vel), .4)
             if cheio:
                 por(piano, t0, nota(hz(ac[0] - 12), c * 1.5, vel * .7), .4)
-            for j, g in enumerate([1, 2, 3, 4, 3, 2, 3, 2] if prog is not sombrio else [1, 3, 2, 3]):
-                passo = c / (8 if prog is not sombrio else 4)
+            for j, g in enumerate([1, 2, 3, 4, 3, 2, 3, 2]):
+                passo = c / 8
                 tt = t0 + j * passo + rng.normal(0, .006)
                 por(piano, max(0, tt), nota(hz(ac[g]), 2.2, vel * rng.uniform(.55, .75)), .35 + .09 * g)
             if cheio:
@@ -131,18 +138,17 @@ def trilha(total, escuro, luz, fim):
 
 def main():
     voz, linhas, total = narracao()
-    escuro, luz = linhas[4]["ini"] - .35, linhas[6]["ini"] - .35
-    fim = linhas[-1]["fim"] + .15
-    mus = trilha(total, escuro, luz, fim)
-    json.dump({"total": total, "linhas": linhas, "escuro": escuro, "luz": luz, "fim": fim},
+    luz = linhas[6]["ini"] - .35
+    fim = linhas[-1]["ini"] - .2  # cartela entra junto com "Feliz Natal"
+    mus = trilha(total, luz, fim)
+    json.dump({"total": total, "linhas": linhas, "luz": luz, "fim": fim},
               open(P / "tempos.json", "w"), ensure_ascii=False, indent=1)
     env = np.zeros(len(voz))
     for l in linhas:
         env[int((l["ini"] - .1) * SR):int((l["fim"] + .1) * SR)] = 1
     env = np.clip(filtro(env, "lowpass", 2.5, 1), 0, 1)[:, None]
     sf.write(P / "com_voz.wav", voz[:, None] * .8 + mus * (.55 - .36 * env), SR, subtype="FLOAT")
-    sf.write(P / "sem_voz.wav", mus * .8, SR, subtype="FLOAT")
-    print(f"total {total:.2f}s escuro {escuro:.2f} luz {luz:.2f} fim {fim:.2f}")
+    print(f"total {total:.2f}s luz {luz:.2f} fim {fim:.2f}")
 
 
 main()

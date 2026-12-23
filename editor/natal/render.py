@@ -21,7 +21,7 @@ L = T["linhas"]
 ROTEIRO = json.loads((Path(__file__).parent / "linhas.json").read_text())
 OURO = (255, 206, 92)
 FORTES = {"político", "política", "bem", "ajudar", "contribuir", "estorvo", "carrapato", "nada", "prejudica", "más",
-          "notícias", "natalino", "incentivar", "diferença", "crianças", "futuro", "vivo", "vida"}
+          "notícias", "capanema", "brasil", "vivi", "quem", "pessoas", "precisam", "público", "pará", "natalino", "incentivar", "diferença", "crianças", "futuro", "vivo", "vida"}
 
 
 def pal(i, p):
@@ -30,18 +30,24 @@ def pal(i, p):
 
 # início, foto, enquadramento inicial e final (centro x, centro y, largura) em pixels da foto, estilo
 PLANOS = [
-    (0, "A", (1250, 966, 1080), (1240, 830, 780), "luz"),
-    (L[1]["ini"] - .2, "D", (650, 1160, 760), (610, 1090, 620), "luz"),
-    (L[2]["ini"] - .12, "B", (1160, 1560, 800), (1230, 1560, 690), "luz"),
-    (L[3]["ini"] - .12, "C", (345, 1250, 690), (315, 1230, 600), "luz"),
-    (T["escuro"], "B", (800, 520, 560), (960, 500, 500), "sombra"),
-    (L[5]["ini"] - .15, "D", (500, 1680, 370), (760, 1680, 370), "sombra"),
+    (0, "A", (1250, 966, 1080), (1240, 830, 800), "luz"),
+    (L[1]["ini"] - .1, "B", (1060, 1265, 590), (1055, 1240, 510), "luz"),
+    (L[2]["ini"] - .15, "D", (650, 1160, 760), (610, 1090, 620), "luz"),
+    (L[4]["ini"] - .1, "B", (1160, 1560, 800), (1230, 1560, 690), "luz"),
+    (L[5]["ini"] - .1, "C", (345, 1250, 690), (315, 1230, 600), "luz"),
     (T["luz"], "C", (235, 1172, 470), (225, 1160, 410), "luz"),
-    (pal(6, "eu"), "A", (640, 1000, 840), (1720, 1000, 840), "luz"),
-    (pal(6, "com"), "C", (720, 1290, 700), (705, 1225, 520), "luz"),
-    (L[7]["ini"] - .15, "B", (900, 1560, 800), (966, 1288, 1446), "luz"),
-    (L[8]["ini"] - .2, "C", (560, 1180, 760), (560, 1130, 930), "luz"),
-    (L[9]["ini"] - .12, "B", (1060, 1265, 590), (1055, 1240, 520), "luz"),
+    (L[8]["ini"] - .1, "A", (640, 1000, 840), (1720, 1000, 840), "luz"),
+    (L[10]["ini"] - .1, "B", (1440, 1560, 820), (1450, 1560, 700), "luz"),
+    (L[12]["ini"] - .1, "B", (900, 1560, 800), (966, 1288, 1446), "luz"),
+    (L[13]["ini"] - .1, "B", (520, 1590, 760), (560, 1590, 680), "luz"),
+    (L[14]["ini"] - .1, "C", (705, 1240, 580), (705, 1225, 500), "luz"),
+    (pal(14, "o") - .1, "A", (1090, 1080, 760), (1120, 1060, 700), "luz"),
+    (L[14]["palavras"][8][1] - .1, "C", (560, 1180, 760), (560, 1130, 930), "luz"),
+    (L[15]["ini"] - .15, "A", (1240, 850, 620), (1240, 830, 520), "luz"),
+    (L[17]["ini"] - .1, "D", (625, 1030, 580), (610, 1010, 490), "luz"),
+    (L[19]["ini"] - .1, "B", (430, 1560, 780), (1480, 1560, 780), "luz"),
+    (L[21]["ini"] - .1, "A", (1590, 1060, 780), (1640, 1060, 720), "luz"),
+    (L[22]["ini"] - .1, "C", (650, 1085, 580), (650, 1085, 680), "luz"),
     (T["fim"], "A", None, None, "cartao"),
 ]
 FIMS = [p[0] for p in PLANOS[1:]] + [T["total"]]
@@ -133,10 +139,13 @@ def compor_cartao(t):
     im = Image.fromarray((np.clip(f, 0, 1) * 255).astype(np.uint8)[..., ::-1])
     cam = Image.new("RGBA", (W, H))
     g = ImageDraw.Draw(cam)
-    a = int(255 * suave((d - .25) / .6))
+    ult = L[-1]["palavras"]
+    a = int(255 * suave((d - .1) / .5))
     g.text((W / 2, 560), "Feliz Natal", font=fonte("vibes", 200), fill=OURO + (a,), anchor="mm")
-    a = int(255 * suave((d - .8) / .6))
-    g.text((W / 2, 1385), "NOSSAS CRIANÇAS,\nNOSSO FUTURO", font=fonte("mont", 54), fill=(255, 255, 255, a),
+    a = int(255 * suave((t - ult[2][1] + .1) / .5))
+    g.text((W / 2, 1365), "e feliz Ano Novo", font=fonte("vibes", 118), fill=OURO + (a,), anchor="mm")
+    a = int(255 * suave((t - ult[8][1] + .1) / .5))
+    g.text((W / 2, 1460), "AO QUERIDO POVO\nDE CAPANEMA", font=fonte("mont", 54), fill=(255, 255, 255, a),
            anchor="ma", align="center", spacing=16)
     im.paste(cam, (0, 0), cam)
     return np.asarray(im)[..., ::-1].astype(np.float32) / 255
@@ -150,7 +159,7 @@ def fonte(n, t):
 def blocos():
     """Agrupa as palavras nos blocos de legenda marcados com | em linhas.json."""
     r = []
-    for i, l in enumerate(L):
+    for i, l in enumerate(L[:-1]):  # a última frase aparece na própria cartela
         lista, k = [], 0
         for trecho in ROTEIRO[i]["blocos"].split("|"):
             n = len(trecho.split())
@@ -172,9 +181,9 @@ def legenda(im, t):
     if not at:
         return im
     ini, _, ws, i = at
-    grande = i in (0, 4, 5)
+    grande = i < 2
     tam = 104 if grande else 88
-    y0 = {4: 900, 5: 900, 9: 1130}.get(i, 1290)
+    y0 = {1: 1130, 15: 1480, 16: 1480}.get(i, 1290)
     while True:
         f = fonte("mont", tam)
         esp = f.getlength(" ")
@@ -200,8 +209,8 @@ def legenda(im, t):
         x = W / 2 - (sum(a[1] for a in q) + esp * (len(q) - 1)) / 2
         for tx, l, w in q:
             dita = ini < 0 or t >= w[1] - .04
-            forte = w[0].rstrip(".,:").lower() in FORTES and not (i == 4 and w[0] == "vida")
-            cor = ((255, 104, 84) if i in (4, 5) else OURO) if forte and dita else (255, 255, 255)
+            forte = w[0].rstrip(".,:").lower() in FORTES
+            cor = OURO if forte and dita else (255, 255, 255)
             g.text((x, y), tx, font=f, fill=cor + (int(255 * pop * (1 if dita else .5)),), anchor="lm")
             x += l + esp
         y += alt
