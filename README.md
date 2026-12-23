@@ -20,3 +20,7 @@ Para usar uma música própria, coloque o arquivo (.mp3/.m4a/.wav) em `musica/` 
 ## roteiro.json
 
 Cada trecho: `arquivo`, `inicio`, `fim` (segundos), `tipo` (`abertura`, `navegacao`, `salto`, `climax`, `por_do_sol`, `encerramento`) e, opcionalmente, `lento_de`/`lento_ate` para câmera lenta (0,5x). O tipo define a correção de cor (quente no pôr do sol) e a transição.
+
+## Reel de Natal (fotos + narração)
+
+`editor/natal/` monta um reel vertical a partir de fotos: `linhas.json` (texto, pausas e blocos de legenda), `audio.py` (voz, trilha e mixagem) e `render.py` (câmera, cor, legendas e cartela). Fotos, vozes e vídeos ficam fora do repositório.
