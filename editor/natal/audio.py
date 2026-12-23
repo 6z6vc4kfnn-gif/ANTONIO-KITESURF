@@ -37,6 +37,12 @@ def narracao():
     m = WhisperModel("small", device="cpu", compute_type="int8")
     t, partes, linhas = 0.35, [], []
     for i, l in enumerate(LINHAS):
+        if "mudo" in l:  # frase só na tela: as palavras surgem em ritmo de leitura
+            ws = l["texto"].split()
+            linhas.append({"ini": t, "fim": t + l["mudo"], "mudo": True,
+                           "palavras": [[w, t + .1 + .22 * j, t + .32 + .22 * j] for j, w in enumerate(ws)]})
+            t += l["mudo"] + l["pausa"]
+            continue
         a, sr = sf.read(P / l["arquivo"], dtype="float32")
         a = a[int(l["de"] * sr):int(l["ate"] * sr)]
         bl = sr // 100
@@ -83,7 +89,7 @@ def hz(m):
     return 440 * 2 ** ((m - 69) / 12)
 
 
-def trilha(total, luz, fim):
+def trilha(total, escuro, luz, fim):
     n = int(total * SR) + SR
     piano, cordas, sinos = (np.zeros((n, 2)) for _ in range(3))
     rng = np.random.default_rng(12)
@@ -96,7 +102,7 @@ def trilha(total, luz, fim):
             alvo[i:i + len(s), 1] += s * np.sin(pan * np.pi / 2)
 
     claro = [[48, 60, 64, 67, 71], [43, 59, 62, 67, 71], [45, 60, 64, 69, 72], [41, 60, 65, 69, 72]]
-    secoes = [(0, luz, claro, .55, False), (luz, fim, claro, .72, True), (fim, total, [[41, 60, 65, 69, 72], [48, 60, 64, 67, 72]], .6, True)]
+    secoes = [(0, escuro, claro, .55, False), (escuro, luz, [[45, 57, 60, 64, 69]], .5, False), (luz, fim, claro, .72, True), (fim, total, [[41, 60, 65, 69, 72], [48, 60, 64, 67, 72]], .6, True)]
     for a, b, prog, vel, cheio in secoes:
         nc = max(1, round((b - a) / 3.0))
         c = (b - a) / nc
@@ -138,13 +144,15 @@ def trilha(total, luz, fim):
 
 def main():
     voz, linhas, total = narracao()
-    luz = linhas[6]["ini"] - .35
+    escuro, luz = linhas[6]["ini"] - .3, linhas[7]["ini"] - .35
     fim = linhas[-1]["ini"] - .2  # cartela entra junto com "Feliz Natal"
-    mus = trilha(total, luz, fim)
-    json.dump({"total": total, "linhas": linhas, "luz": luz, "fim": fim},
+    mus = trilha(total, escuro, luz, fim)
+    json.dump({"total": total, "linhas": linhas, "escuro": escuro, "luz": luz, "fim": fim},
               open(P / "tempos.json", "w"), ensure_ascii=False, indent=1)
     env = np.zeros(len(voz))
     for l in linhas:
+        if l.get("mudo"):
+            continue
         env[int((l["ini"] - .1) * SR):int((l["fim"] + .1) * SR)] = 1
     env = np.clip(filtro(env, "lowpass", 2.5, 1), 0, 1)[:, None]
     sf.write(P / "com_voz.wav", voz[:, None] * .8 + mus * (.55 - .36 * env), SR, subtype="FLOAT")

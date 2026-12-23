@@ -5,6 +5,7 @@
  {"arquivo": "dele.wav", "de": 8.45, "ate": 10.4, "texto": "você tem que fazer o bem.", "blocos": "você tem que|fazer o bem.", "pausa": 0.24},
  {"arquivo": "dele.wav", "de": 10.4, "ate": 12.7, "texto": "Você tem que ajudar.", "blocos": "Você tem que ajudar.", "pausa": 0.24},
  {"arquivo": "dele.wav", "de": 12.7, "ate": 14.8, "texto": "Você tem que contribuir.", "blocos": "Você tem que contribuir.", "pausa": 0.6},
+ {"mudo": 3.5, "texto": "Diante de tantas coisas ruins que têm acontecido em Capanema...", "blocos": "Diante de tantas coisas ruins que têm acontecido em Capanema...", "pausa": 0.35},
  {"arquivo": "dele2.wav", "de": 0.4, "ate": 1.5, "texto": "Por isso,", "blocos": "Por isso,", "pausa": 0.24},
  {"arquivo": "dele2.wav", "de": 1.5, "ate": 3.9, "texto": "nesse período natalino,", "blocos": "nesse período natalino,", "pausa": 0.32},
  {"arquivo": "dele2.wav", "de": 4.2, "ate": 7.4, "texto": "eu gosto de incentivar", "blocos": "eu gosto de incentivar", "pausa": 0.28},

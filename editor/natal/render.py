@@ -20,7 +20,7 @@ T = json.loads((P / "tempos.json").read_text())
 L = T["linhas"]
 ROTEIRO = json.loads((Path(__file__).parent / "linhas.json").read_text())
 OURO = (255, 206, 92)
-FORTES = {"político", "política", "bem", "ajudar", "contribuir", "estorvo", "carrapato", "nada", "prejudica", "más",
+FORTES = {"político", "política", "bem", "ruins", "ajudar", "contribuir", "estorvo", "carrapato", "nada", "prejudica", "más",
           "notícias", "capanema", "brasil", "vivi", "quem", "pessoas", "precisam", "público", "pará", "natalino", "incentivar", "diferença", "crianças", "futuro", "vivo", "vida"}
 
 
@@ -35,19 +35,20 @@ PLANOS = [
     (L[2]["ini"] - .15, "D", (650, 1160, 760), (610, 1090, 620), "luz"),
     (L[4]["ini"] - .1, "B", (1160, 1560, 800), (1230, 1560, 690), "luz"),
     (L[5]["ini"] - .1, "C", (345, 1250, 690), (315, 1230, 600), "luz"),
+    (T["escuro"], "B", (800, 520, 560), (960, 500, 500), "sombra"),
     (T["luz"], "C", (235, 1172, 470), (225, 1160, 410), "luz"),
-    (L[8]["ini"] - .1, "A", (640, 1000, 840), (1720, 1000, 840), "luz"),
-    (L[10]["ini"] - .1, "B", (1440, 1560, 820), (1450, 1560, 700), "luz"),
-    (L[12]["ini"] - .1, "B", (900, 1560, 800), (966, 1288, 1446), "luz"),
-    (L[13]["ini"] - .1, "B", (520, 1590, 760), (560, 1590, 680), "luz"),
-    (L[14]["ini"] - .1, "C", (705, 1240, 580), (705, 1225, 500), "luz"),
-    (pal(14, "o") - .1, "A", (1090, 1080, 760), (1120, 1060, 700), "luz"),
-    (L[14]["palavras"][8][1] - .1, "C", (560, 1180, 760), (560, 1130, 930), "luz"),
-    (L[15]["ini"] - .15, "A", (1240, 850, 620), (1240, 830, 520), "luz"),
-    (L[17]["ini"] - .1, "D", (625, 1030, 580), (610, 1010, 490), "luz"),
-    (L[19]["ini"] - .1, "B", (430, 1560, 780), (1480, 1560, 780), "luz"),
-    (L[21]["ini"] - .1, "A", (1590, 1060, 780), (1640, 1060, 720), "luz"),
-    (L[22]["ini"] - .1, "C", (650, 1085, 580), (650, 1085, 680), "luz"),
+    (L[9]["ini"] - .1, "A", (640, 1000, 840), (1720, 1000, 840), "luz"),
+    (L[11]["ini"] - .1, "B", (1440, 1560, 820), (1450, 1560, 700), "luz"),
+    (L[13]["ini"] - .1, "B", (900, 1560, 800), (966, 1288, 1446), "luz"),
+    (L[14]["ini"] - .1, "B", (520, 1590, 760), (560, 1590, 680), "luz"),
+    (L[15]["ini"] - .1, "C", (705, 1240, 580), (705, 1225, 500), "luz"),
+    (pal(15, "o") - .1, "A", (1090, 1080, 760), (1120, 1060, 700), "luz"),
+    (L[15]["palavras"][8][1] - .1, "C", (560, 1180, 760), (560, 1130, 930), "luz"),
+    (L[16]["ini"] - .15, "A", (1240, 850, 620), (1240, 830, 520), "luz"),
+    (L[18]["ini"] - .1, "D", (625, 1030, 580), (610, 1010, 490), "luz"),
+    (L[20]["ini"] - .1, "B", (430, 1560, 780), (1480, 1560, 780), "luz"),
+    (L[22]["ini"] - .1, "A", (1590, 1060, 780), (1640, 1060, 720), "luz"),
+    (L[23]["ini"] - .1, "C", (650, 1085, 580), (650, 1085, 680), "luz"),
     (T["fim"], "A", None, None, "cartao"),
 ]
 FIMS = [p[0] for p in PLANOS[1:]] + [T["total"]]
@@ -167,7 +168,7 @@ def blocos():
             k += n
         assert k == len(l["palavras"])
         for j, b in enumerate(lista):
-            fim = lista[j + 1][0][1] if j + 1 < len(lista) else l["fim"] + .2
+            fim = lista[j + 1][0][1] if j + 1 < len(lista) else l["fim"] + (-.15 if l.get("mudo") else .2)
             r.append((b[0][1] - .05, fim - .05, b, i))
     r[0] = (-1,) + r[0][1:]  # gancho visível desde o primeiro quadro
     return r
@@ -183,7 +184,7 @@ def legenda(im, t):
     ini, _, ws, i = at
     grande = i < 2
     tam = 104 if grande else 88
-    y0 = {1: 1130, 15: 1480, 16: 1480}.get(i, 1290)
+    y0 = {1: 1130, 6: 900, 16: 1480, 17: 1480}.get(i, 1290)
     while True:
         f = fonte("mont", tam)
         esp = f.getlength(" ")
@@ -197,7 +198,7 @@ def legenda(im, t):
             c.append((tx, l, w))
             x += l + esp
         linhas.append(c)
-        if len(linhas) <= 3 and all(a[1] <= 880 for q in linhas for a in q):
+        if len(linhas) <= (5 if i == 6 else 3) and all(a[1] <= 880 for q in linhas for a in q):
             break
         tam -= 4
     alt = tam * 1.12
@@ -210,7 +211,7 @@ def legenda(im, t):
         for tx, l, w in q:
             dita = ini < 0 or t >= w[1] - .04
             forte = w[0].rstrip(".,:").lower() in FORTES
-            cor = OURO if forte and dita else (255, 255, 255)
+            cor = ((255, 104, 84) if tx == "RUINS" else OURO) if forte and dita else (255, 255, 255)
             g.text((x, y), tx, font=f, fill=cor + (int(255 * pop * (1 if dita else .5)),), anchor="lm")
             x += l + esp
         y += alt
