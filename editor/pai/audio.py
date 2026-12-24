@@ -1,4 +1,4 @@
-"""Piano lento + ambiente das crianças para o vídeo do pai. Uso: python editor/pai/audio.py PASTA"""
+"""Voz dele (cortes do roteiro) + piano lento + ambiente das crianças; grava p2/tempos.json. Uso: python editor/pai/audio.py PASTA"""
 import json
 import sys
 from pathlib import Path
@@ -12,7 +12,28 @@ from audio import SR, filtro, hz, nota  # noqa: E402
 
 P = Path(sys.argv[1])
 R = json.loads((Path(__file__).parent / "roteiro.json").read_text())
-T = R["total"]
+voz, _ = sf.read(P / "p2" / R["voz"])
+t, partes, frases = 1.0, [], []
+for f in R["frases"]:
+    ini, ws = t, []
+    for j, (a, b) in enumerate(f["clipes"]):
+        t += f["respiro"] if j else 0
+        ws += [t + w - a for w in f["palavras"] if a <= w < b]
+        s = voz[int(a * SR):int(b * SR)].copy()
+        r = int(.025 * SR)
+        s[:r] *= np.linspace(0, 1, r)
+        s[-r:] *= np.linspace(1, 0, r)
+        partes.append((t, s))
+        t += b - a
+    assert len(ws) == len(f["palavras"]), f["texto"]
+    frases.append({"texto": f["texto"], "ini": ini, "fim": t, "palavras": ws})
+    t += f["pausa"]
+DED = t + .4
+T = round((DED + 5.0) * 30) / 30
+pl = [dict(p, ini=max(0, frases[p["frase"]]["ini"] - .3) if p["frase"] else 0) for p in R["planos"]]
+json.dump({"frases": frases, "planos": pl, "dedicatoria": {"texto": R["dedicatoria"], "ini": DED}, "total": T},
+          open(P / "p2" / "tempos.json", "w"), ensure_ascii=False, indent=1)
+print(f"total {T:.2f}s")
 n = int(T * SR)
 rng = np.random.default_rng(3)
 piano, cordas = np.zeros((n, 2)), np.zeros((n, 2))
@@ -59,7 +80,19 @@ a, _ = sf.read(P / "p2" / "amb.wav")
 a = filtro(filtro(np.resize(a, n), "lowpass", 1700), "highpass", 150)
 a /= np.sqrt((a ** 2).mean())
 t = np.arange(n) / SR
-g = np.interp(t, [0, 1.5, 12, 14, 28, 30, 32, 34, 39, 41], [0, .012, .012, .02, .02, .006, .012, .026, .02, 0])
-y = mus * .7 + (a * g)[:, None]
+i12, f13 = frases[12]["ini"], frases[13]["fim"]
+g = np.interp(t, [0, 1.5, i12 - 1, i12 + 1, f13, f13 + 1.5], [0, .006, .006, .013, .010, 0])
+v, env = np.zeros(n), np.zeros(n)
+for t0, s in partes:
+    i = int(t0 * SR)
+    v[i:i + len(s)] += s
+    env[max(0, i - int(.15 * SR)):i + len(s) + int(.2 * SR)] = 1
+v = filtro(v, "highpass", 80)
+v = v + .10 * filtro(v, "bandpass", [110, 260]) + .18 * filtro(v, "bandpass", [2500, 5000])
+e = np.sqrt(np.maximum(filtro(v ** 2, "lowpass", 12, 1), 1e-9))
+v *= np.minimum(1, .1 / np.maximum(e, .1)) ** .45  # aproxima trechos baixos e altos
+v /= np.abs(v).max()
+env = np.clip(filtro(env, "lowpass", 1.6, 1), 0, 1)[:, None]
+y = v[:, None] * .8 + mus * (.5 - .3 * env) + (a * g)[:, None]
 y *= (np.minimum(1, t / .4) * np.clip((T - t) / 2.5, 0, 1))[:, None]
 sf.write(P / "p2" / "pai.wav", y, SR, subtype="FLOAT")

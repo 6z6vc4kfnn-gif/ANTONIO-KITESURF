@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 cv2.setNumThreads(1)
 P = Path(sys.argv[1]) / "p2"
-R = json.loads((Path(__file__).parent / "roteiro.json").read_text())
+R = json.loads((P / "tempos.json").read_text())  # gerado por audio.py
 W, H, FPS, X = 1080, 1920, 30, .55
 PL, TOTAL, DED = R["planos"], R["total"], R["dedicatoria"]
 FIMS = [p["ini"] for p in PL[1:]] + [DED["ini"]]
@@ -149,11 +149,12 @@ def quadro(t):
         im = im * (1 - q) + plano(k + 1, t) * q
     im = im * MASC * suave((t + .35) / 1.1) * (1 - suave((t - DED["ini"] + 1.0) / 1.5))
     for f in R["frases"]:
-        a = min(suave((t - f["ini"] + .15) / .45), 1 - suave((t - f["fim"] - .05) / .35))
+        prox = min([g["ini"] for g in R["frases"] if g["ini"] > f["ini"]] + [99])
+        sai = min(f["fim"] + .35, prox - .12)  # sem sobrepor a próxima legenda
+        a = min(suave((t - f["ini"] + .1) / .2), 1 - suave((t - sai + .1) / .2))
         if a > 0:
-            n = len(f["texto"].replace("|", " ").split())
-            passo = (f["fim"] - f["ini"]) * .82 / n
-            im = por_texto(im, f["texto"], min(n, 1 + int(max(0, t - f["ini"]) / passo)), 86, 1370, a)
+            ditas = sum(w - .05 <= t for w in f["palavras"])
+            im = por_texto(im, f["texto"], ditas, 86, 1370, a)
     a = .5 * suave((t - 1.2) / 1.2) * (1 - suave((t - DED["ini"] + 1.0) / 1.0))
     if a:  # assinatura discreta, dentro da área livre do Instagram
         im = por_logo(im, a, "03_Chico_Neto_Branca.png", 150, 150, 262)
