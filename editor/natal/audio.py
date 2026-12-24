@@ -159,4 +159,5 @@ def main():
     print(f"total {total:.2f}s luz {luz:.2f} fim {fim:.2f}")
 
 
-main()
+if __name__ == "__main__":
+    main()
