@@ -88,22 +88,53 @@ def reduzida(n):
     return cv2.resize(foto(n), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
 
 
-@lru_cache(None)
-def texto(tx, tam, y0):
-    f = ImageFont.truetype(str(P.parent / "fontes" / "lora.ttf"), tam)
+OURO = (255, 206, 92)
+FORTES = {"PAI", "ENSINOU", "HOJE", "NADA", "HUMILDADE", "BONDADE", "CASA", "PRESENTE", "OLHOS", "ABRAÇO", "PERTO",
+          "SAUDADE", "SORRISO", "CRIANÇA", "COMIGO", "NATAL"}
+
+
+@lru_cache(64)
+def texto(tx, ditas, tam, y0):
+    """Letra forte do primeiro reel: maiúsculas, palavra a palavra, com destaque dourado."""
+    ls = [[w.rstrip(".,") for w in l.upper().split()] for l in tx.split("|")]
+    while True:
+        f = ImageFont.truetype(str(P.parent / "fontes" / "mont.ttf"), tam)
+        if max(f.getlength(" ".join(l)) for l in ls) <= 900:
+            break
+        tam -= 2
     cam = Image.new("RGBA", (W, H))
-    ls = tx.split("|")
     d = ImageDraw.Draw(cam)
+    k = 0
     for i, l in enumerate(ls):
-        assert f.getlength(l) < 940, l
-        d.text((W / 2, y0 + (i - (len(ls) - 1) / 2) * tam * 1.32), l, font=f, fill=(255, 250, 240, 255), anchor="mm")
+        x, y = W / 2 - f.getlength(" ".join(l)) / 2, y0 + (i - (len(ls) - 1) / 2) * tam * 1.14
+        for w in l:
+            dita = k < ditas
+            d.text((x, y), w, font=f, fill=(OURO if w in FORTES and dita else (255, 255, 255)) + (255 if dita else 120,), anchor="lm")
+            x += f.getlength(w + " ")
+            k += 1
     a = np.asarray(cam).astype(np.float32) / 255
-    s = np.clip(cv2.GaussianBlur(a[..., 3], (0, 0), 9) * 1.5, 0, .75)
+    s = np.clip(cv2.GaussianBlur(a[..., 3], (0, 0), 12) * 1.35, 0, .8)
     return a[..., 2::-1], a[..., 3:], s[..., None]
 
 
-def por_texto(im, tx, tam, y0, a):
-    c, m, s = texto(tx, tam, y0)
+def por_texto(im, tx, ditas, tam, y0, a):
+    c, m, s = texto(tx, ditas, tam, y0)
+    return im * (1 - s * a) * (1 - m * a) + c * m * a
+
+
+@lru_cache(None)
+def logo(nome, larg, cx, cy):
+    a = Image.open(P.parent / "logo" / nome)
+    a = a.crop(a.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+    a = a.resize((larg, round(larg * a.height / a.width)), Image.LANCZOS)
+    cam = Image.new("RGBA", (W, H))
+    cam.paste(a, (round(cx - a.width / 2), round(cy - a.height / 2)))
+    a = np.asarray(cam).astype(np.float32) / 255
+    return a[..., 2::-1], a[..., 3:], cv2.GaussianBlur(a[..., 3], (0, 0), 7)[..., None] * .35
+
+
+def por_logo(im, a, *args):
+    c, m, s = logo(*args)
     return im * (1 - s * a) * (1 - m * a) + c * m * a
 
 
@@ -120,10 +151,18 @@ def quadro(t):
     for f in R["frases"]:
         a = min(suave((t - f["ini"] + .15) / .45), 1 - suave((t - f["fim"] - .05) / .35))
         if a > 0:
-            im = por_texto(im, f["texto"], 72, 1370, a)
+            n = len(f["texto"].replace("|", " ").split())
+            passo = (f["fim"] - f["ini"]) * .82 / n
+            im = por_texto(im, f["texto"], min(n, 1 + int(max(0, t - f["ini"]) / passo)), 86, 1370, a)
+    a = .5 * suave((t - 1.2) / 1.2) * (1 - suave((t - DED["ini"] + 1.0) / 1.0))
+    if a:  # assinatura discreta, dentro da área livre do Instagram
+        im = por_logo(im, a, "03_Chico_Neto_Branca.png", 150, 150, 262)
     a = suave((t - DED["ini"] - .5) / .9)
     if a:
-        im = por_texto(im, DED["texto"], 84, 900, a)
+        im = por_texto(im, DED["texto"], 99, 92, 880, a)
+    a = .85 * suave((t - DED["ini"] - 1.6) / .9)
+    if a:
+        im = por_logo(im, a, "05_Chico_Neto_Dourada.png", 190, W / 2, 1170)
     im = im * min(1, (TOTAL - t) / .8)
     g = np.random.default_rng(int(t * FPS)).normal(0, .011, (H // 2, W // 2)).astype(np.float32)
     return (np.clip(im + cv2.resize(g, (W, H))[..., None], 0, 1) * 255 + .5).astype(np.uint8)

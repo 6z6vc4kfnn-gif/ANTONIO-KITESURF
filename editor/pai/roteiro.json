@@ -1,15 +1,15 @@
 {"frases": [
  {"texto": "Meu pai já não está|mais aqui.", "ini": 1.0, "fim": 3.8},
- {"texto": "Mas o que ele me ensinou,|eu carrego até hoje.", "ini": 4.6, "fim": 7.9},
- {"texto": "Ele me ensinou|que, dessa vida,|a gente não leva nada.", "ini": 8.9, "fim": 12.5},
+ {"texto": "Mas o que ele|me ensinou,|eu carrego até hoje.", "ini": 4.6, "fim": 7.9},
+ {"texto": "Ele me ensinou que,|dessa vida, a gente|não leva nada.", "ini": 8.9, "fim": 12.5},
  {"texto": "Só leva a humildade|e a bondade.", "ini": 13.0, "fim": 16.0},
  {"texto": "Não importa|o tamanho da casa,", "ini": 17.0, "fim": 19.3},
  {"texto": "nem o tamanho|do presente.", "ini": 19.6, "fim": 21.8},
- {"texto": "Importa olhar nos olhos,", "ini": 22.4, "fim": 24.3},
+ {"texto": "Importa olhar|nos olhos,", "ini": 22.4, "fim": 24.3},
  {"texto": "dar um abraço,", "ini": 24.7, "fim": 26.4},
  {"texto": "estar perto.", "ini": 26.8, "fim": 28.5},
  {"texto": "No Natal,|a saudade aperta.", "ini": 29.5, "fim": 32.1},
- {"texto": "Mas, quando eu vejo|o sorriso de uma criança,", "ini": 32.7, "fim": 35.7},
+ {"texto": "Mas, quando|eu vejo o sorriso|de uma criança,", "ini": 32.7, "fim": 35.7},
  {"texto": "parece que ele está|aqui comigo.", "ini": 36.0, "fim": 39.0},
  {"texto": "Obrigado, meu pai.", "ini": 40.4, "fim": 43.0},
  {"texto": "Feliz Natal.", "ini": 43.7, "fim": 45.7}],
@@ -27,4 +27,4 @@
  {"ini": 32.4, "foto": "F0", "de": [255, 850, 500], "ate": [270, 880, 430]},
  {"ini": 35.8, "foto": "F1", "de": [480, 700, 600], "ate": [480, 640, 720]},
  {"ini": 39.6, "foto": "5665", "de": [1400, 2960, 860], "ate": [1420, 3000, 620]}],
- "dedicatoria": {"texto": "Ao meu pai,|com saudade.", "ini": 46.8}, "total": 51.0}
+ "dedicatoria": {"texto": "Ao meu pai,|com saudade.", "ini": 46.8}, "total": 51.5}
