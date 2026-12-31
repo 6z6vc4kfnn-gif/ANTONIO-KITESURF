@@ -24,6 +24,14 @@ ACORDES = [
     [261.63, 329.63, 392.00],
     [196.00, 246.94, 293.66],
 ]
+# C - G - Am - F: mais aberto e alegre
+ACORDES_MAIOR = [
+    [261.63, 329.63, 392.00],
+    [196.00, 246.94, 293.66],
+    [220.00, 261.63, 329.63],
+    [174.61, 220.00, 261.63],
+]
+BAIXO_MAIOR = [65.41, 49.00, 55.00, 43.65]
 BAIXO = [55.00, 43.65, 65.41, 49.00]
 
 
@@ -59,7 +67,7 @@ def reverb(x, mistura=0.3):
     return saida
 
 
-def compor(duracao, acao, climax, sol, bpm):
+def compor(duracao, acao, climax, sol, bpm, acordes=ACORDES, notas_baixo=BAIXO):
     n = int(duracao * SR)
     t = np.arange(n) / SR
     tempo = 60 / bpm
@@ -79,13 +87,13 @@ def compor(duracao, acao, climax, sol, bpm):
         i0, i1 = max(0, int(inicio * SR)), min(n, int((inicio + compasso) * SR))
         if i1 > i0:
             tt = t[i0:i1]
-            acorde = ACORDES[k % 4]
+            acorde = acordes[k % 4]
             som = sum(serra(f * d, tt) for f in acorde for d in (0.997, 1.003)) / 6
             janela = np.minimum(1, np.minimum((tt - inicio) / 0.08, (inicio + compasso - tt) / 0.08).clip(0))
             pad[i0:i1] += som * janela
             if acao <= inicio < sol:
                 env = envelope(i1 - i0, 0.01, compasso * 0.6)
-                baixo[i0:i1] += np.sin(2 * np.pi * BAIXO[k % 4] * tt) * env
+                baixo[i0:i1] += np.sin(2 * np.pi * notas_baixo[k % 4] * tt) * env
             # arpejo em colcheias
             for passo in range(8):
                 p0 = inicio + passo * tempo / 2
@@ -149,9 +157,11 @@ def main():
     ap.add_argument("--climax", type=float, required=True)
     ap.add_argument("--sol", type=float, required=True)
     ap.add_argument("--bpm", type=float, default=0, help="0 = encaixa 8 compassos entre ação e clímax")
+    ap.add_argument("--tom", choices=["menor", "maior"], default="menor")
     args = ap.parse_args()
     bpm = args.bpm or 60 / ((args.climax - args.acao) / 32)
-    audio = compor(args.duracao, args.acao, args.climax, args.sol, bpm)
+    audio = compor(args.duracao, args.acao, args.climax, args.sol, bpm,
+                   *((ACORDES_MAIOR, BAIXO_MAIOR) if args.tom == "maior" else (ACORDES, BAIXO)))
     destino = RAIZ / "musica" / "trilha.wav"
     destino.parent.mkdir(exist_ok=True)
     estereo = np.repeat(audio[:, None], 2, axis=1)

@@ -1,84 +1,96 @@
-"""Monta a retrospectiva 2026 (vertical 1080x1920) com frases e agradecimento.
+"""Monta um filme vertical (1080x1920) com frases, a partir de um roteiro em filmes/.
 
-Uso: python3 editor/trilha.py --duracao 84 --acao 13 --climax 43 --sol 63 --bpm 80
-     python3 editor/retrospectiva.py PASTA_DOS_VIDEOS
-Saída: saida/retrospectiva_2026.mp4
+Uso: python3 editor/trilha.py <opções do campo "trilha" do roteiro>
+     python3 editor/retrospectiva.py ROTEIRO PASTA_DOS_VIDEOS   (ex.: retrospectiva_2026)
+Saída: saida/ROTEIRO.mp4
+
+trechos: [início no filme, vídeo, início na origem, velocidade, recorte (x, y, escala) ou null]
+frases:  [entrada, saída, altura relativa, tamanho, linhas]
 """
+import json
+import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 FONTE = RAIZ / "editor" / "fontes" / "KaushanScript-Regular.ttf"
 FUSAO = 0.5
-FIM = 84.0
-# (início no filme, vídeo, início na origem, velocidade, recorte opcional como fração x,y,escala)
-TRECHOS = [
-    (0.0, "IMG_5727", 0.5, 1, None),
-    (6.5, "IMG_5720", 0.0, 1, None),
-    (13.0, "IMG_5671", 9.6, 1, None),
-    (19.0, "IMG_5695", 0.5, 1, None),
-    (22.0, "IMG_5641", 0.0, 1, None),
-    (28.0, "IMG_5642", 0.0, 1, None),
-    (32.5, "IMG_5645", 5.0, 1, None),
-    (37.0, "IMG_5565", 5.0, 1, None),
-    (43.0, "IMG_5639", 3.3, 0.65, (0.33, 0.17, 0.67)),
-    (50.0, "IMG_5570", 6.0, 0.72, None),
-    (57.0, "IMG_5641", 8.6, 0.72, None),
-    (63.0, "IMG_5574", 0.0, 1, None),
-    (68.0, "IMG_5648", 0.0, 1, None),
-    (75.0, "IMG_5656", 0.0, 0.33, None),
-]
-# (entrada, saída, altura relativa, tamanho, linhas)
-FRASES = [
-    (1.2, 6.0, 0.16, 108, ["O que faz a vida", "valer a pena?"]),
-    (7.4, 12.4, 0.16, 90, ["Não é sobre quantos dias", "eu vivi em 2026."]),
-    (43.6, 49.4, 0.35, 92, ["É sobre quantos dias", "me fizeram sentir vivo."]),
-    (68.8, 74.4, 0.13, 88, ["Obrigado, 2026.", "Por cada vento, cada queda,", "cada abraço."]),
-    (76.2, 82.2, 0.21, 118, ["Que venha 2027."]),
-]
 
 
 def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)
 
 
+def som_natural(video, ini, dur, saida):
+    """Som original do vídeo em velocidade normal (mesmo na câmera lenta), com volume nivelado."""
+    total = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)],
+                                 check=True, capture_output=True, text=True).stdout)
+    trecho = ["-ss", str(max(0, min(ini, total - dur - 0.1))), "-t", str(dur), "-i", str(video), "-vn"]
+    medida = subprocess.run(["ffmpeg", "-hide_banner", *trecho, "-af", "volumedetect", "-f", "null", "-"],
+                            check=True, capture_output=True, text=True).stderr
+    ganho = max(-10, min(10, -26 - float(re.search(r"mean_volume: (-?[\d.]+)", medida).group(1))))
+    ffmpeg(*trecho, "-af", f"volume={ganho}dB,alimiter=limit=0.8,aresample=48000,apad,atrim=duration={dur}",
+           "-ac", 2, "-c:a", "pcm_s16le", saida)
+
+
+def quadros(video):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
+                        "-of", "csv=p=0", str(video)], check=True, capture_output=True, text=True).stdout.strip().strip(",")
+    a, b = r.split("/")
+    return int(a) / int(b)
+
+
 def achar(pasta, nome):
-    return next(p for p in pasta.iterdir() if nome in p.name)
+    return next(p for p in sorted(pasta.iterdir()) if nome in p.name)
 
 
 def main():
-    pasta = Path(sys.argv[1])
-    destino = RAIZ / "saida" / "retrospectiva_2026.mp4"
+    roteiro = json.loads((RAIZ / "filmes" / f"{sys.argv[1]}.json").read_text(encoding="utf-8"))
+    TRECHOS, FRASES, FIM = roteiro["trechos"], roteiro["frases"], roteiro["fim"]
+    pasta = Path(sys.argv[2])
+    destino = RAIZ / "saida" / f"{sys.argv[1]}.mp4"
     destino.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        partes = []
+        partes, tarefas, sons = [], [], []
+        natural = roteiro.get("som") == "natural"
         cache = RAIZ / ".trechos" / "retro"
         cache.mkdir(parents=True, exist_ok=True)
         for i, (t0, nome, ini, vel, rec) in enumerate(TRECHOS):
             fim = TRECHOS[i + 1][0] + FUSAO if i + 1 < len(TRECHOS) else FIM
             dur = fim - t0
+            if natural:
+                sons.append(tmp / f"som{i}.wav")
+                som_natural(achar(pasta, nome), ini, dur, sons[-1])
             f = []
             if rec:
                 x, y, e = rec
                 f.append(f"crop=iw*{e}:ih*{e}:iw*{x}:ih*{y}")
             f.append("scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,setsar=1")
             f.append("setpts=PTS-STARTPTS")
+            if roteiro["nitidez"]:  # vídeos comprimidos (WhatsApp): menos ruído, mais definição
+                f.insert(0, "hqdn3d=1.5:1.5:4:4")
+                f.append("unsharp=7:7:0.7")
             if nome == "IMG_5656":  # clipe de 1 s: vai e volta em câmera lenta
                 f.append(f"split=2[a][b];[b]reverse[r];[a][r]concat,loop=2:size=200:start=0,setpts=N/30/TB,trim=duration={dur*vel+.2}")
-            if vel != 1:
+            if vel != 1 and (vel < 0.5 or quadros(achar(pasta, nome)) < 50):  # sem quadros de sobra: interpola
                 f.append(f"setpts=PTS/{vel},minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:vsbmc=1")
+            elif nome != "IMG_5656":
+                f.insert(0, f"setpts=(PTS-STARTPTS)/{vel},fps=30")
             f.append("fps=30,eq=contrast=1.04:saturation=1.10,format=yuv420p")
             f.append(f"tpad=stop_mode=clone:stop_duration=2,trim=duration={dur},setpts=PTS-STARTPTS")
-            saida = cache / f"{nome}_{ini}_{vel}_{dur}.mp4"
+            saida = cache / f"{nome}_{ini}_{vel}_{dur}{'_r' + '_'.join(map(str, rec)) if rec and roteiro["nitidez"] else ""}.mp4"
             partes.append(saida)
             if saida.exists():  # apague .trechos/retro para refazer os cortes
                 continue
-            ffmpeg("-ss", ini, "-t", dur * vel + 0.3, "-i", achar(pasta, nome), "-filter_complex",
-                   "[0:v]" + ",".join(f) + "[v]", "-map", "[v]", "-an", "-c:v", "libx264", "-crf", 14, "-preset", "fast", saida)
-            print(nome, f"{dur:.1f}s", flush=True)
+            tarefas.append(("-ss", ini, "-t", dur * vel + 0.3, "-i", achar(pasta, nome), "-filter_complex",
+                   "[0:v]" + ",".join(f) + "[v]", "-map", "[v]", "-an", "-c:v", "libx264", "-crf", 14, "-preset", "fast", saida))
+        with ThreadPoolExecutor(3) as fila:
+            list(fila.map(lambda a: ffmpeg(*a), tarefas))
+        print(len(tarefas), "cortes novos", flush=True)
 
         g, atual = [], "0:v"
         for i in range(1, len(partes)):
@@ -95,8 +107,18 @@ def main():
                               f"y_align=font:alpha='{alfa}':enable='between(t,{a},{b})'")
         g.append(f"[{atual}]" + ",".join(textos) + f",fade=in:d=1,fade=out:st={FIM-1.5}:d=1.5,format=yuv420p[v]")
         entradas = [x for p in partes for x in ("-i", p)]
-        ffmpeg(*entradas, "-i", RAIZ / "musica" / "trilha.wav", "-filter_complex", ";".join(g),
-               "-map", "[v]", "-map", f"{len(partes)}:a", "-c:v", "libx264", "-crf", 23, "-maxrate", "9M", "-bufsize", "18M", "-preset", "veryfast",
+        n = len(partes)
+        if natural:
+            atual = f"{n}:a"
+            for i in range(1, n):
+                g.append(f"[{atual}][{n + i}:a]acrossfade=d={FUSAO}[s{i}]")
+                atual = f"s{i}"
+            g.append(f"[{atual}]afade=in:d=1,afade=out:st={FIM - 2}:d=2[a]")
+        else:
+            sons, atual = [RAIZ / "musica" / "trilha.wav"], None
+        entradas += [x for p in sons for x in ("-i", p)]
+        ffmpeg(*entradas, "-filter_complex", ";".join(g),
+               "-map", "[v]", "-map", "[a]" if natural else f"{n}:a", "-c:v", "libx264", "-crf", 23, "-maxrate", "9M", "-bufsize", "18M", "-preset", "veryfast",
                "-c:a", "aac", "-b:a", "192k", "-t", FIM, "-movflags", "+faststart", destino)
     print(destino)
 
