@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-FONTE = RAIZ / "editor" / "fontes" / "KaushanScript-Regular.ttf"
+FONTES = RAIZ / "editor" / "fontes"
 FUSAO = 0.5
 
 
@@ -50,6 +50,7 @@ def achar(pasta, nome):
 def main():
     roteiro = json.loads((RAIZ / "filmes" / f"{sys.argv[1]}.json").read_text(encoding="utf-8"))
     TRECHOS, FRASES, FIM = roteiro["trechos"], roteiro["frases"], roteiro["fim"]
+    FONTE = FONTES / roteiro.get("fonte", "KaushanScript-Regular.ttf")
     pasta = Path(sys.argv[2])
     destino = RAIZ / "saida" / f"{sys.argv[1]}.mp4"
     destino.parent.mkdir(exist_ok=True)
@@ -103,7 +104,7 @@ def main():
                 arq.write_text(linha, encoding="utf-8")
                 alfa = f"if(lt(t,{a}),0,if(lt(t,{a+.8}),(t-{a})/.8,if(lt(t,{b-.6}),1,max(0,({b}-t)/.6))))"
                 textos.append(f"drawtext=fontfile={FONTE}:textfile={arq}:fontsize={tam}:fontcolor=white:"
-                              f"shadowcolor=black@0.45:shadowx=2:shadowy=3:x=(w-text_w)/2:y=h*{y}+{int(j*tam*1.3)}:"
+                              f"shadowcolor=black@0.45:shadowx=2:shadowy=3:x=(w-text_w)/2:y=h*{y}+{int(j*tam*1.15)}:"
                               f"y_align=font:alpha='{alfa}':enable='between(t,{a},{b})'")
         g.append(f"[{atual}]" + ",".join(textos) + f",fade=in:d=1,fade=out:st={FIM-1.5}:d=1.5,format=yuv420p[v]")
         entradas = [x for p in partes for x in ("-i", p)]

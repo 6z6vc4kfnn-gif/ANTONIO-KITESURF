@@ -22,11 +22,13 @@
   [66.75, "w18_38_45", 0, 0.6, null],
   [73.25, "w18_38_40", 15.5, 0.7, null]
  ],
+ "fonte": "Caveat-SemiBold.ttf",
  "frases": [
-  [1.0, 5.0, 0.45, 100, ["A felicidade mora", "nas coisas simples."]],
-  [6.1, 10.1, 0.12, 100, ["Vento, sal", "e o coração em paz."]],
-  [60.45, 66.25, 0.38, 88, ["Tem dia que a gente vive.", "Tem dia que a gente voa."]],
-  [67.55, 72.75, 0.13, 100, ["Obrigado, 2026,", "por cada pôr do sol."]],
-  [74.25, 79.25, 0.15, 104, ["Que venha o vento", "de 2027."]]
+  [1.0, 5.0, 0.76, 66, ["No fim, são as coisas simples"]],
+  [6.1, 10.1, 0.76, 66, ["O vento, o mar, o pé na areia"]],
+  [13.2, 18.2, 0.76, 66, ["Desconectar de tudo"]],
+  [60.6, 66.2, 0.76, 66, ["e se sentir vivo"]],
+  [67.5, 72.7, 0.76, 66, ["Obrigado, 2026,", "por cada pôr do sol"]],
+  [74.0, 79.4, 0.76, 66, ["Que 2027 tenha mais dias", "e mais pôr do sol assim"]]
  ]
 }
