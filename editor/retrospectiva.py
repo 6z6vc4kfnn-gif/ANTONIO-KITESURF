@@ -1,7 +1,7 @@
 """Monta um filme vertical (1080x1920) com frases, a partir de um roteiro em filmes/.
 
 Uso: python3 editor/trilha.py <opções do campo "trilha" do roteiro>
-     python3 editor/retrospectiva.py ROTEIRO PASTA_DOS_VIDEOS   (ex.: retrospectiva_2026)
+     python3 editor/retrospectiva.py ROTEIRO PASTA_DOS_VIDEOS   (ex.: retrospectiva_2026) [--sem-texto]
 Saída: saida/ROTEIRO.mp4
 
 trechos: [início no filme, vídeo, início na origem, velocidade, recorte (x, y, escala) ou null]
@@ -50,9 +50,12 @@ def achar(pasta, nome):
 def main():
     roteiro = json.loads((RAIZ / "filmes" / f"{sys.argv[1]}.json").read_text(encoding="utf-8"))
     TRECHOS, FRASES, FIM = roteiro["trechos"], roteiro["frases"], roteiro["fim"]
+    sem_texto = "--sem-texto" in sys.argv
+    if sem_texto:
+        FRASES = []
     FONTE = FONTES / roteiro.get("fonte", "KaushanScript-Regular.ttf")
     pasta = Path(sys.argv[2])
-    destino = RAIZ / "saida" / f"{sys.argv[1]}.mp4"
+    destino = RAIZ / "saida" / f"{sys.argv[1]}{'_sem_texto' if sem_texto else ''}.mp4"
     destino.parent.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -106,7 +109,7 @@ def main():
                 textos.append(f"drawtext=fontfile={FONTE}:textfile={arq}:fontsize={tam}:fontcolor=white:"
                               f"shadowcolor=black@0.45:shadowx=2:shadowy=3:x=(w-text_w)/2:y=h*{y}+{int(j*tam*1.15)}:"
                               f"y_align=font:alpha='{alfa}':enable='between(t,{a},{b})'")
-        g.append(f"[{atual}]" + ",".join(textos) + f",fade=in:d=1,fade=out:st={FIM-1.5}:d=1.5,format=yuv420p[v]")
+        g.append(f"[{atual}]" + ",".join(textos + [""]) + f"fade=in:d=1,fade=out:st={FIM-1.5}:d=1.5,format=yuv420p[v]")
         entradas = [x for p in partes for x in ("-i", p)]
         n = len(partes)
         if natural:
